@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meadow &amp; Furrow — a gardening game</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E%F0%9F%8C%B1%3C/text%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2e4a2f;
+    font-family: "Trebuchet MS", Verdana, sans-serif; color: #2c2417; }
+  #app { display: flex; flex-direction: column; height: 100vh; max-width: 1280px; margin: 0 auto;
+    background: #f6efdd; }
+  /* ---- header: coins, calendar, goal ---- */
+  header { display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+    background: #4c7a45; color: #fff; }
+  header h1 { font-size: 18px; margin: 0; white-space: nowrap; }
+  .stat { background: rgba(0,0,0,0.22); border-radius: 8px; padding: 4px 8px;
+    font-size: 13px; font-weight: bold; white-space: nowrap; }
+  .stat small { font-weight: normal; opacity: 0.85; }
+  #calendar { display: flex; gap: 2px; align-items: center; }
+  #calendar .day { width: 12px; height: 12px; border-radius: 3px; background: rgba(255,255,255,0.25);
+    font-size: 0; line-height: 12px; text-align: center; color: #fff; }
+  #calendar .day.today { outline: 2px solid #ffd94d; font-weight: bold; }
+  #calendar .day.past { opacity: 0.45; }
+  #calendar .day.Spring { background: #7fb069; }
+  #calendar .day.Summer { background: #e8a13a; }
+  #calendar .day.Autumn { background: #b5651d; }
+  #calendar .day.Winter { background: #7fa8c9; }
+  #goalWrap { flex: 1; min-width: 90px; }
+  #goalLabel { font-size: 11px; margin-bottom: 2px; white-space: nowrap; overflow: hidden; }
+  #goalBar { height: 10px; background: rgba(0,0,0,0.25); border-radius: 5px; overflow: hidden; }
+  #goalFill { height: 100%; background: #ffd94d; width: 0%; transition: width 0.3s; }
+  button { cursor: pointer; border: none; border-radius: 8px; font-family: inherit; }
+  #sleepBtn { background: #2f5d8a; color: #fff; font-size: 15px; font-weight: bold;
+    padding: 8px 14px; white-space: nowrap; }
+  #sleepBtn:hover { background: #3a6ea3; }
+  .iconBtn { background: rgba(255,255,255,0.2); color: #fff; font-size: 16px; padding: 6px 10px; }
+  /* ---- main row ---- */
+  #main { display: flex; flex: 1; min-height: 0; gap: 10px; padding: 10px; }
+  aside { width: 218px; flex: none; display: flex; flex-direction: column; gap: 10px;
+    overflow-y: auto; }
+  .panel { background: #fffdf4; border: 2px solid #d8c9a3; border-radius: 10px; padding: 8px; }
+  .panel h2 { font-size: 14px; margin: 2px 0 6px; color: #4c7a45; }
+  .panel h2 span { float: right; font-size: 11px; color: #8a7a5a; }
+  .toolBtn { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+    background: #f0e8d0; padding: 6px 8px; margin-bottom: 4px; font-size: 13px; }
+  .toolBtn:hover { background: #e6dcc0; }
+  .toolBtn.selected { background: #ffd94d; outline: 2px solid #b98d1d; }
+  .toolBtn .key { margin-left: auto; background: #fff; border-radius: 4px; padding: 1px 6px;
+    font-size: 11px; color: #8a7a5a; }
+  .seedCard { display: flex; align-items: center; gap: 6px; background: #f0e8d0;
+    border-radius: 8px; padding: 4px 6px; margin-bottom: 4px; font-size: 12px; cursor: pointer; }
+  .seedCard:hover { background: #e6dcc0; }
+  .seedCard.selected { background: #cfe8b8; outline: 2px solid #4c7a45; }
+  .seedCard .dot { width: 13px; height: 13px; border-radius: 50%; flex: none; }
+  .seedCard .info { flex: 1; line-height: 1.25; min-width: 0; }
+  .seedCard .info small { color: #7a6a4a; white-space: nowrap; }
+  .seedCard .buy { background: #4c7a45; color: #fff; font-size: 11px; padding: 4px 6px; white-space: nowrap; }
+  .seedCard .buy:disabled { background: #b0a888; cursor: default; }
+  .seedCard .count { font-weight: bold; min-width: 16px; text-align: center; }
+  #basketList { font-size: 13px; line-height: 1.6; }
+  #basketList .empty { color: #8a7a5a; font-style: italic; }
+  #log { font-size: 12.5px; line-height: 1.5; color: #5a4a30; }
+  #log div { border-bottom: 1px dashed #e0d4b4; padding: 2px 0; }
+  #gardenWrap { flex: 1; min-width: 0; position: relative; border-radius: 10px; overflow: hidden;
+    border: 2px solid #d8c9a3; }
+  #game { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+  #hint { position: absolute; left: 10px; bottom: 8px; background: rgba(0,0,0,0.55); color: #fff;
+    font-size: 12px; padding: 5px 9px; border-radius: 6px; pointer-events: none; }
+  /* ---- overlays ---- */
+  .overlay { position: absolute; inset: 0; background: rgba(30,45,25,0.72); display: flex;
+    align-items: center; justify-content: center; z-index: 5; }
+  .overlay.hidden { display: none; }
+  .card { background: #fffdf4; border-radius: 14px; padding: 22px 28px; max-width: 560px;
+    text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,0.4); }
+  .card h2 { margin: 0 0 6px; color: #4c7a45; font-size: 26px; }
+  .card p { font-size: 14.5px; line-height: 1.55; margin: 8px 0; }
+  .card .big { font-size: 34px; }
+  .card table { margin: 10px auto; font-size: 14px; border-collapse: collapse; }
+  .card td { padding: 3px 12px; text-align: left; }
+  .card td:last-child { text-align: right; font-weight: bold; }
+  .primaryBtn { background: #4c7a45; color: #fff; font-size: 17px; font-weight: bold;
+    padding: 10px 26px; margin-top: 8px; }
+  .primaryBtn:hover { background: #5a8f52; }
+  .keys { text-align: left; font-size: 13px; line-height: 1.7; display: inline-block; }
+  .keys b { background: #f0e8d0; border-radius: 4px; padding: 1px 7px; }
+  /* Read aloud, never shown: the status line screen readers announce. */
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>🌱 Meadow &amp; Furrow</h1>
+    <div class="stat">🪙 <span id="coins">60</span> <small>coins</small></div>
+    <div class="stat">⚡ <span id="energy">12</span><small>/12</small></div>
+    <div class="stat">📅 <span id="dayLabel">Spring · Day 1</span></div>
+    <div id="calendar" title="The year's calendar: 7 days per season"></div>
+    <div id="goalWrap">
+      <div id="goalLabel">Season goal: 0 / 100 coins earned</div>
+      <div id="goalBar"><div id="goalFill"></div></div>
+    </div>
+    <button id="sleepBtn" title="End the day (Space)">😴 Sleep</button>
+    <button class="iconBtn" id="soundBtn" title="Sound on/off (M)">🔊</button>
+    <button class="iconBtn" id="helpBtn" title="How to play (H)">❓</button>
+  </header>
+  <div id="main">
+    <aside>
+      <div class="panel">
+        <h2>🧰 Tools <span>click or press 1–4</span></h2>
+        <div id="tools"></div>
+      </div>
+      <div class="panel">
+        <h2>🌰 Seed Satchel <span>click to select</span></h2>
+        <div id="seeds"></div>
+        <button class="toolBtn" id="compostBtn">🟤 Compost — 8🪙 <span class="key" id="compostCount">have 1</span></button>
+      </div>
+    </aside>
+    <div id="gardenWrap">
+      <canvas id="game" aria-label="Meadow and Furrow: a garden of twelve beds"></canvas>
+      <div id="hint">Click a bed to use the selected tool · Space sleeps · H shows help</div>
+      <div class="overlay" id="titleOverlay">
+        <div class="card">
+          <div class="big">🌱🌻🥕</div>
+          <h2>Meadow &amp; Furrow</h2>
+          <p>A cozy gardening game. You have twelve beds, a watering can and a
+          year of four seasons — <b>28 days</b> — to grow the best harvest in the valley.</p>
+          <p>Plant seeds, keep the soil watered, add compost, and harvest when a crop
+          turns <b>READY!</b>. Crops sell for more in their favourite season, and only
+          Frostbell Turnips survive the winter frost.</p>
+          <p>Meet each season's coin goal to keep the farm thriving. Good luck, gardener!</p>
+          <button class="primaryBtn" id="startBtn">Start gardening</button>
+          <p><small>Mouse + keyboard · 1–4 tools · Space sleeps · M mutes</small></p>
+        </div>
+      </div>
+      <div class="overlay hidden" id="seasonOverlay">
+        <div class="card">
+          <h2 id="seasonTitle">Spring is over</h2>
+          <p id="seasonText"></p>
+          <table id="seasonTable"></table>
+          <button class="primaryBtn" id="seasonBtn">Begin Summer</button>
+        </div>
+      </div>
+      <div class="overlay hidden" id="yearOverlay">
+        <div class="card">
+          <div class="big">🏆</div>
+          <h2>The year is done!</h2>
+          <p id="yearText"></p>
+          <table id="yearTable"></table>
+          <button class="primaryBtn" id="againBtn">Play again</button>
+        </div>
+      </div>
+      <div class="overlay hidden" id="helpOverlay">
+        <div class="card">
+          <h2>How to play</h2>
+          <div class="keys">
+            <b>1</b> Trowel — plant the selected seed &nbsp; <b>2</b> Watering can — water a bed<br>
+            <b>3</b> Basket — harvest a ripe crop &nbsp; <b>4</b> Compost — feed a planted bed<br>
+            <b>Click</b> a bed to use the tool &nbsp; <b>Space</b> sleep and start the next day<br>
+            <b>M</b> mute &nbsp; <b>H</b> this help &nbsp; <b>R</b> restart the year
+          </div>
+          <p>A crop grows one step each dawn its soil is wet enough. Water sets a bed to
+          full moisture; soil dries one step a day. Rain waters everything for free.
+          Compost lowers a crop's thirst, and a second helping grows it an extra step.
+          Winter frost sets every crop back a step — except Frostbell Turnips.</p>
+          <button class="primaryBtn" id="helpCloseBtn">Back to the garden</button>
+        </div>
+      </div>
+    </div>
+    <aside>
+      <div class="panel">
+        <h2>🧺 Harvest Basket <span id="harvestTotal">0 picked</span></h2>
+        <div id="basketList"><div class="empty">Nothing harvested yet — plant something!</div></div>
+      </div>
+      <div class="panel" style="flex:1">
+        <h2>📜 Garden Log</h2>
+        <div id="log"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
